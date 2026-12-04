@@ -47,7 +47,7 @@ project Blink is
       for Program_Host use "localhost:4242";
       for Communication_Protocol use "remote";
       for Connection_Tool use "openocd";
-      for Connection_Config_File use "board/pico-debug.cfg";
+      for Connection_Config_Files use ("board/pico-debug.cfg");
    end Ide;
 
 end Blink;

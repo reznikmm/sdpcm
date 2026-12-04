@@ -15,8 +15,8 @@ enet = "^1.1"
 light_tasking_rp2040 = "*"
 
 [[pins]]
-picowi = { path='../picowi' }
-enet = { url='https://github.com/reznikmm/ada-enet', branch='topic/headroom' }
+picowi = { path="../picowi" }
+enet = { url="https://github.com/reznikmm/ada-enet", branch="topic/headroom" }
 
 [configuration.values]
 light_tasking_rp2040.Max_CPUs = 1
