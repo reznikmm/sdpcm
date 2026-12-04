@@ -129,7 +129,7 @@ package body Enet_BCM43362.Generic_Interface is
          Done := Count < Send_Queue_Length;
 
          if Done then
-            Net.Buffers.Insert (List, Packet);
+            Net.Buffers.Append (List, Packet);  --  Keep FIFO order
             Count := Count + 1;
          end if;
       end Put;
