@@ -1022,6 +1022,16 @@ package body SDPCM.Generic_IO is
 
    -------------
    -- Process --
+   --------------
+   -- Can_Send --
+   --------------
+
+   function Can_Send (State : SDPCM.Generic_IO.State) return Boolean is
+     (State.Step not in 1 .. Executor.Last
+      and State.Reading = 0
+      and Has_Credit (State)
+      and State.Flow = 0);
+
    -------------
 
    procedure Poll
@@ -1072,6 +1082,8 @@ package body SDPCM.Generic_IO is
       Offset : Natural;
    begin
       if Send.From <= Send.To then
+         pragma Assert (Can_Send (State), "Poll: sending is not allowed now");
+
          IOCTL_Send_Buffer (Buffer, Send.From, Send.To);
          Action := (Kind => Complete_IO);
          return;

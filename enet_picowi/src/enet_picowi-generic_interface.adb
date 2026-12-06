@@ -88,6 +88,12 @@ package body Enet_Picowi.Generic_Interface is
          end if;
       end Get;
 
+      --------------
+      -- Is_Empty --
+      --------------
+
+      function Is_Empty return Boolean is (Count = 0);
+
       ---------
       -- Put --
       ---------
@@ -158,16 +164,14 @@ package body Enet_Picowi.Generic_Interface is
       use type Net.Uint8;
       Output   : Net.Buffers.Buffer_Type;
       Action   : SDPCM_IO.Action;
-      Can_Send : Boolean := False;
    begin
       loop
-         if Can_Send then
-            Can_Send := False;
+         --  Send a queued packet as soon as the driver allows it, so
+         --  sending interleaves with receiving of a burst of frames.
+         if Net.Buffers.Is_Null (Output)
+           and then SDPCM_IO.Can_Send (Self.State)
+         then
             Self.Send_Queue.Get (Output);
-
-            if Net.Buffers.Is_Null (Output) then
-               RP.Device.Timer.Delay_Milliseconds (1);
-            end if;
          end if;
 
          if Net.Buffers.Is_Null (Output) then
@@ -199,7 +203,9 @@ package body Enet_Picowi.Generic_Interface is
 
          case Action.Kind is
             when SDPCM_IO.Idle =>
-               Can_Send := True;
+               if Self.Send_Queue.Is_Empty then
+                  RP.Device.Timer.Delay_Milliseconds (1);
+               end if;
 
                if Self.Mac (1) = 0 then
                   Self.Mac := Net.Ether_Addr (SDPCM_IO.Get_MAC (Self.State));
