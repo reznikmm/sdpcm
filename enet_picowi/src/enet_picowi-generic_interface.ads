@@ -84,6 +84,9 @@ private
 
       procedure Get (Packet : in out Net.Buffers.Buffer_Type);
       --  Take the first packet, if any
+
+      function Is_Empty return Boolean;
+      --  There is no packet in the queue
    private
       pragma Priority (Priority);
 

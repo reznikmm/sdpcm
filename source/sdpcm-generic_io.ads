@@ -116,14 +116,14 @@ package SDPCM.Generic_IO is
    --
    --  @param Send
    --  If Send /= Empty, the span designates a packet to be transmitted.
-   --  The packet must remain unchanged until the driver reports that the
-   --  operation has completed (see Action.Kind = Complete_IO).
+   --  It is allowed only when Can_Send (State) is True. The packet must
+   --  remain unchanged until the driver reports that the operation has
+   --  completed (see Action.Kind = Complete_IO).
    --
    --  ACTION SEMANTICS
    --
    --  * Idle
-   --    No immediate work is required. Poll may be called later. Sending
-   --    is allowed on the next Poll call.
+   --    No immediate work is required. Poll may be called later.
    --
    --  * Continue
    --    Driver has more internal work to do. Poll should be called again
@@ -152,6 +152,13 @@ package SDPCM.Generic_IO is
    --  This procedure is re-entrant only at the call level: it must not be
    --  called again until the previous asynchronous operation (if any) has
    --  completed.
+
+   function Can_Send (State : SDPCM.Generic_IO.State) return Boolean;
+   --  A data packet could be passed to the next Poll call: the chip is
+   --  started and joining steps are done, there is no received frame
+   --  waiting for processing, the chip has a credit for one more frame
+   --  and the flow control is off. Check it before each packet, so sending
+   --  interleaves with receiving.
 
    function Is_Starting (State : SDPCM.Generic_IO.State) return Boolean;
    --  True while the driver is still performing chip boot.
