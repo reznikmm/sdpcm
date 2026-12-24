@@ -186,6 +186,9 @@ package WiFi is new Enet_Picowi.Generic_Interface
 MAC : aliased WiFi.Ifnet;
 ```
 
+`Picowi.PIO_SPI` uses PIO0 state machine 0 and DMA channel 11, `Enet_Picowi` handles
+`DMA_IRQ_0`.
+
 ### EMW3165
 
 ```ada
@@ -209,9 +212,24 @@ is SDIOCLK divided by an integer, so it depends on the PLL Q divider).
 ### Running the interface
 
 Call `Create`, then start a `Net.Generic_Receiver` task for the interface.
+Both ENet interfaces have the same API:
+
+```ada
+procedure Create (Self : in out Ifnet'Class; Success : out Boolean);
+--  Detect the chip. The firmware is loaded later by Receive
+
+function Is_Starting (Self : Ifnet) return Boolean;
+--  The driver is still loading the firmware and configuring the chip
+
+function Is_Joined (Self : Ifnet) return Boolean;
+--  The interface is joined to the WiFi network
+
+function Is_Failed (Self : Ifnet) return Boolean;
+--  Join has failed, the driver will retry later
+```
+
 The receiver task loads the firmware, joins the network and then receives
-and sends packets inside `Receive`. `Is_Joined` reports the connection state
-(`Enet_BCM43362` also has `Is_Starting` and `Is_Failed`). See `examples/*/src/global.adb`.
+and sends packets inside `Receive`. See `examples/*/src/global.adb`.
 
 `Send` puts a packet into a queue of `Send_Queue_Length` packets (4 by
 default) and drops it when the queue is full, like a NIC with a full TX

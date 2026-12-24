@@ -45,8 +45,13 @@ package body Global is
    ----------------
 
    procedure Initialize is
+      Success : Boolean;
    begin
-      MAC.Create;
+      MAC.Create (Success);
+
+      if not Success then
+         raise Program_Error with "CYW43439 not found";
+      end if;
 
       Net.Buffers.Add_Region
         (Addr => Buffer_Memory'Address,

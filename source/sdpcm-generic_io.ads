@@ -163,7 +163,7 @@ package SDPCM.Generic_IO is
    function Is_Starting (State : SDPCM.Generic_IO.State) return Boolean;
    --  True while the driver is still performing chip boot.
 
-   function Is_Joinded (State : SDPCM.Generic_IO.State) return Boolean;
+   function Is_Joined (State : SDPCM.Generic_IO.State) return Boolean;
    --  True when the device has successfully joined the configured network.
 
    function Is_Failed (State : SDPCM.Generic_IO.State) return Boolean;
@@ -227,7 +227,7 @@ private
    function Get_MAC (State   : SDPCM.Generic_IO.State) return Ether_Address is
       (State.MAC);
 
-   function Is_Joinded (State : SDPCM.Generic_IO.State) return Boolean is
+   function Is_Joined (State : SDPCM.Generic_IO.State) return Boolean is
      (State.Joining.Kind = Joined);
 
    function Is_Starting (State : SDPCM.Generic_IO.State) return Boolean is

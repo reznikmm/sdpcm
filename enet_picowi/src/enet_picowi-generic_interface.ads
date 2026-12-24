@@ -3,6 +3,15 @@
 --  SPDX-License-Identifier: MIT
 ----------------------------------------------------------------
 
+--  ENet network interface on top of SDPCM driver for CYW43439 on Raspberry
+--  Pi Pico W. The chip is connected by gSPI implemented with PIO, WLAN
+--  frames are transferred by DMA (see Picowi.PIO_SPI).
+--
+--  The package owns the PIO SPI and its DMA channel, so instantiate it only
+--  once.
+--  Call Create, then start a Net.Generic_Receiver task for the interface.
+--  The receiver task runs the driver state machine inside Receive.
+
 with Net.Buffers;
 with Net.Interfaces;
 with Picowi.PIO_SPI;
@@ -27,17 +36,30 @@ package Enet_Picowi.Generic_Interface is
    type Ifnet (Priority : System.Priority := System.Default_Priority) is
      new Net.Interfaces.Ifnet_Type with private;
 
-   procedure Create (Self : in out Ifnet'Class);
+   procedure Create (Self : in out Ifnet'Class; Success : out Boolean);
+   --  Power on the chip, detect it on gSPI bus and switch the bus to the
+   --  little endian mode. Return Success = False on failure. The firmware
+   --  is loaded later by the Receive procedure.
 
-   procedure Send
+   overriding procedure Send
      (Self   : in out Ifnet;
       Packet : in out Net.Buffers.Buffer_Type);
+   --  Queue the packet. It is sent by the receiver task.
 
-   procedure Receive
+   overriding procedure Receive
      (Self   : in out Ifnet;
       Packet : in out Net.Buffers.Buffer_Type);
+   --  Drive the SDPCM state machine and send queued packets until a data
+   --  packet is received.
+
+   function Is_Starting (Self : Ifnet) return Boolean;
+   --  The driver is still loading the firmware and configuring the chip
 
    function Is_Joined (Self : Ifnet) return Boolean;
+   --  The interface is joined to the WiFi network
+
+   function Is_Failed (Self : Ifnet) return Boolean;
+   --  Join has failed, the driver will retry later
 
 private
 
@@ -97,11 +119,17 @@ private
    type Ifnet (Priority : System.Priority := System.Default_Priority) is
      new Net.Interfaces.Ifnet_Type with
    record
-      Send_Queue : Buffer_Queue;
+      Send_Queue : Buffer_Queue (Priority);
       State      : SDPCM_IO.State;
    end record;
 
+   function Is_Starting (Self : Ifnet) return Boolean is
+     (SDPCM_IO.Is_Starting (Self.State));
+
    function Is_Joined (Self : Ifnet) return Boolean is
-     (SDPCM_IO.Is_Joinded (Self.State));
+     (SDPCM_IO.Is_Joined (Self.State));
+
+   function Is_Failed (Self : Ifnet) return Boolean is
+     (SDPCM_IO.Is_Failed (Self.State));
 
 end Enet_Picowi.Generic_Interface;

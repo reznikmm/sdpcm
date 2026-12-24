@@ -186,7 +186,7 @@ private
      (SDPCM_IO.Is_Starting (Self.State));
 
    function Is_Joined (Self : Ifnet) return Boolean is
-     (SDPCM_IO.Is_Joinded (Self.State));
+     (SDPCM_IO.Is_Joined (Self.State));
 
    function Is_Failed (Self : Ifnet) return Boolean is
      (SDPCM_IO.Is_Failed (Self.State));
