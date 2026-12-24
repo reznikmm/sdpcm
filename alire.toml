@@ -12,6 +12,7 @@ tags = ["network", "wireless", "driver"]
 long-description = '''
 Supported devices:
 * CYW43439 (with Raspberry Pi Pico W)
+* BCM43362 (with EMW3165)
 '''
 
 [build-switches]
