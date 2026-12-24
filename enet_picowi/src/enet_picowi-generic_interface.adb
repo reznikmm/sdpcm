@@ -3,8 +3,6 @@
 --  SPDX-License-Identifier: MIT
 ----------------------------------------------------------------
 
-with Interfaces;
-
 with RP.DMA;
 with RP.Device;
 
@@ -69,7 +67,6 @@ package body Enet_Picowi.Generic_Interface is
       return not Net.Uint16 (Sum and 16#FFFF#);
    end Get_Ip_Sum;
 
-
    ------------------
    -- Buffer_Queue --
    ------------------
@@ -116,30 +113,31 @@ package body Enet_Picowi.Generic_Interface is
    -- Create --
    ------------
 
-   procedure Create (Self : in out Ifnet'Class) is
-      Ok : Boolean ;
+   procedure Create (Self : in out Ifnet'Class; Success : out Boolean) is
+      pragma Unreferenced (Self);
    begin
       Picowi.PIO_SPI.Configure_GPIO (Power_On => True);
 
-      for J in 1 .. 4 loop
+      for Attempt in 1 .. 4 loop
          RP.Device.Timer.Delay_Milliseconds (2);
-         Picowi.PIO_SPI.gSPI.Detect_Chip (Ok);
-         exit when Ok;
+         Picowi.PIO_SPI.gSPI.Detect_Chip (Success);
+         exit when Success;
       end loop;
 
-      pragma Assert (Ok);
+      if Success then
+         Picowi.PIO_SPI.gSPI.Switch_Endian (Success);
+      end if;
 
-      Picowi.PIO_SPI.gSPI.Switch_Endian (Ok);
-      pragma Assert (Ok);
-
-      RP.DMA.Enable_IRQ (Picowi.PIO_SPI.DMA_Channel, 0);
+      if Success then
+         RP.DMA.Enable_IRQ (Picowi.PIO_SPI.DMA_Channel, 0);
+      end if;
    end Create;
 
    ----------
    -- Send --
    ----------
 
-   procedure Send
+   overriding procedure Send
      (Self   : in out Ifnet;
       Packet : in out Net.Buffers.Buffer_Type)
    is
@@ -157,7 +155,7 @@ package body Enet_Picowi.Generic_Interface is
    -- Receive --
    -------------
 
-   procedure Receive
+   overriding procedure Receive
      (Self   : in out Ifnet;
       Packet : in out Net.Buffers.Buffer_Type)
    is
@@ -247,13 +245,11 @@ package body Enet_Picowi.Generic_Interface is
 
    procedure Set_Check_Sum (Packet : Net.Buffers.Buffer_Type) is
       use type Net.Uint16;
-      Addr   : constant System.Address := Packet.Get_Data_Address;
       Ether  : Net.Headers.Ether_Header renames
         Packet.Ethernet.all;
       Ip     : Net.Headers.IP_Header renames Packet.IP.all;
       Ip_Raw : Uint16_Array (1 .. 10)
         with Import, Address => Ip'Address;
-      Size   : Natural := Natural (Packet.Get_Length);
    begin
       if Ether.Ether_Type =
         Net.Headers.To_Network (Net.Protos.ETHERTYPE_IP)
