@@ -5,71 +5,110 @@ SDPCM
 [![Alire](https://img.shields.io/endpoint?url=https://alire.ada.dev/badges/sdpcm.json)](https://alire.ada.dev/crates/sdpcm.html)
 [![REUSE status](https://api.reuse.software/badge/github.com/reznikmm/sdpcm)](https://api.reuse.software/info/github.com/reznikmm/sdpcm)
 
+> Ada WiFi driver for Broadcom/Cypress/Infineon FullMAC chips
 
-> SDPCM (Software-defined Peripheral Control Module) driver for
-> Broadcom WiFi chipsets
+SDPCM (Serial Data / Packet Communication Mechanism) is the protocol used
+between a host and Broadcom/Cypress/Infineon WiFi chips connected over SDIO
+or SPI. This repository provides an Ada implementation of the host side of
+SDPCM/BCDC and drivers for two boards, so embedded Ada applications could
+join a WiFi network and exchange Ethernet frames, for instance, with the
+[ENet IP stack](https://github.com/stcarrez/ada-enet).
 
-This repository provides Ada drivers for Broadcom WiFi chipsets
-using the SDPCM protocol, enabling wireless connectivity for embedded systems.
+## Supported hardware
+
+| Board | MCU | WiFi chip | Bus | Crates |
+|---|---|---|---|---|
+| Raspberry Pi Pico W | RP2040 | CYW43439 | gSPI (PIO + DMA) | `picowi`, `enet_picowi` |
+| EMW3165 module | STM32F411 | BCM43362 | SDIO 4-bit (DMA) | `enet_bcm43362` |
+
+## Features
+
+* Firmware, NVRAM and CLM blob upload (from flash or any other storage)
+* Joining a WPA/WPA2-PSK (or open) network
+* Rejoin after a failed join; reconnection after deauth or beacon loss is
+  done by the firmware and followed by the driver through firmware events
+* SDPCM bus credits and wireless flow control
+* Non-blocking driver core: a state machine advanced by `Poll`, it never
+  waits and never allocates memory
+* Asynchronous (DMA) frame transfers and firmware upload on both boards
+* No copying of packet data with ENet: link layer headers go to the space
+  reserved before the Ethernet header (`enet.Headroom`)
+* Works with Ravenscar (light-tasking) and no-tasking runtimes
 
 ## Crates
 
-This repository contains three crates:
-
 ### `sdpcm`
 
-**WiFi driver based on SDPCM/BCDC host implementation in Ada**
+The core: the SDPCM/BCDC protocol driver (`SDPCM.Generic_IO`) and the bus
+layers it works on:
 
-The main SDPCM protocol driver that handles low-level communication with
-Broadcom WiFi chipsets. This is the core protocol implementation that other
-crates build upon.
+* `SDPCM.Generic_SPI` - gSPI bus (CYW43439)
+* `SDPCM.Generic_SDIO` - SDIO bus (BCM43362), built on CMD52/CMD53
+  provided by the host. Short transfers are synchronous, frames and the
+  firmware upload are asynchronous (for instance, DMA).
 
-**Supported devices:**
-* CYW43439 (with Raspberry Pi Pico W)
+The core doesn't depend on any MCU.
 
 ### `picowi`
 
-**WiFi driver for Raspberry Pi Pico W**
-
-Located in `./picowi` - provides hardware-specific support for Raspberry
-Pi Pico W integration with the CYW43439 wireless chip. This crate depends
-on `sdpcm`, `rp2040_hal`, and `pico_bsp`.
+Raspberry Pi Pico W support: gSPI over a PIO state machine with DMA
+transfers (`Picowi.PIO_SPI`, DMA channel 11). Depends on `sdpcm`,
+`rp2040_hal` and `pico_bsp`.
 
 ### `enet_picowi`
 
-**ENet WiFi driver for Raspberry Pi Pico W**
+ENet network interface for Raspberry Pi Pico W (`Enet_Picowi.Generic_Interface`).
+The receiver task waits for DMA completion on `DMA_IRQ_0`.
 
-Located in `./enet_picowi` - provides
-[ENet IP stack](https://github.com/stcarrez/ada-enet)
-integration for network communication. This crate combines the `picowi`
-driver with the ENet lightweight IP stack, enabling TCP/IP networking
-capabilities.
+### `enet_bcm43362`
+
+ENet network interface for BCM43362 connected to the STM32F4 SDIO host
+(`Enet_BCM43362.Generic_Interface`), for instance, the EMW3165 module.
+SDIO pins and the reset pin are generic formals with EMW3165 defaults.
+CMD52 and short CMD53 use the polling SDIO host, frames and the firmware
+upload use DMA2 Stream 3. Depends on
+[aa_stm32_drivers](https://github.com/reznikmm/aa_stm32_drivers).
 
 ## Install
 
 Add crates as dependencies to your project with Alire:
 
-    alr with sdpcm
-    alr with picowi
-    alr with enet_picowi
+    alr with enet_picowi    # Raspberry Pi Pico W with ENet
+    alr with enet_bcm43362  # EMW3165 with ENet
+    alr with picowi         # Pico W without IP stack
+    alr with sdpcm          # Just the driver core
+
+The ENet interfaces need a packet buffer headroom that is not released yet.
+Until then pin `enet` to the branch:
+
+```toml
+[[pins]]
+enet = { url='https://github.com/reznikmm/ada-enet', branch='topic/headroom' }
+```
+
+The crates set `enet.Headroom` (22 for Pico W, 18 for BCM43362) and
+`enet.Default_Random = "none"` themselves.
 
 ## Usage
 
-The SDPCM driver uses generic packages to provide flexibility in
-configuring firmware access and network parameters. When instantiating
-the driver's `Enet_Picowi.Generic_Interface` and `SDPCM.Generic_IO`
-package, you need to provide two key interfaces:
-
-### Firmware Access Interface
-
-The driver requires access to firmware binary blobs through a generic
-package:
+The driver core is a generic package with four interfaces:
 
 ```ada
-with package Resources is new SDPCM.Generic_Resources (<>);
+generic
+   with package Bus is new SDPCM.Generic_Bus (<>);
+   with package Timeouts is new SDPCM.Generic_Timeouts (<>);
+   with package Resources is new SDPCM.Generic_Resources (<>);
+   with package Network is new SDPCM.Generic_Network (<>);
+   Chip : Chip_Profile := CYW43439;
+package SDPCM.Generic_IO is
 ```
 
-The `SDPCM.Generic_Resources` package requires a procedure and a function:
+The ENet interfaces instantiate it for you, then you provide only
+`Resources` and `Network`.
+
+### Firmware access
+
+The driver reads firmware blobs through a generic package:
 
 ```ada
 generic
@@ -92,15 +131,12 @@ There are resources of the following kinds:
 * **CLM_Blob** - Country Localization Module blob for regulatory compliance
   (CYW43439 only)
 
-The implementation is responsible for providing access to these firmware
-blobs, which can be stored in flash memory, SD card, or embedded as constants
-in your application. The NVRAM length (rounded up to a word) defines the size
-of the NVRAM area in the chip RAM.
+The blobs could be stored in flash memory, on an SD card, or embedded as
+constants in your application. The NVRAM length (rounded up to a word)
+defines the size of the NVRAM area in the chip RAM.
 
-#### Helper for Memory-Mapped Firmware
-
-For the common case where all three firmware blobs are stored sequentially
-in memory without gaps, the driver provides a ready-to-use generic package:
+For the common case where the blobs are stored one after another in
+memory, use `SDPCM.Generic_Mapped_Resources`:
 
 ```ada
 generic
@@ -116,126 +152,106 @@ package SDPCM.Generic_Mapped_Resources is
 end SDPCM.Generic_Mapped_Resources;
 ```
 
-Pass its `Resources` instance to the driver.
-
-### Network Configuration Interface
-
-Network parameters (SSID, password, and security mode) are provided through
-a generic package:
-
-```ada
-with package Network is new SDPCM.Generic_Network (<>);
-```
-
-The `SDPCM.Generic_Network` package requires three functions:
+### Network configuration
 
 ```ada
 generic
    with function SSID return String;
-   --  Get SSID for the network to connect to
-
    with function Password return String;
-   --  Get password for the network to connect to
-
    with function Security return SDPCM.Security_Mode;
-   --  Get security mode (None, WPA_TKIP, WPA2_AES)
+   --  None, WPA_TKIP or WPA2_AES
 package Generic_Network is
-   --  Generic Network Configuration Interface
 end Generic_Network;
 ```
 
-### Example Instantiation
+### Raspberry Pi Pico W
 
 ```ada
---  Define network configuration
 function SSID return String is ("guest");
-
 function Password return String is ("guest123");
 
-package My_Network is new SDPCM.Generic_Network
-  (SSID     => Get_SSID,
-   Password => Get_Password,
-   Security => SDPCM.WPA2_AES);
+package Network is new SDPCM.Generic_Network
+  (SSID, Password, Security => SDPCM.WPA2_AES);
 
---  Instantiate the driver
 package Firmware is new SDPCM.Generic_Mapped_Resources
   (Address         => System'To_Address (16#101c0000#),
    Firmware_Length => 224192,
    NVRAM_Length    => 16#300#,
    CLM_Blob_Length => 984);
 
-package Picowi_Interfaces is new Enet_Picowi.Generic_Interface
+package WiFi is new Enet_Picowi.Generic_Interface
   (Resources => Firmware.Resources,
-   Network   => My_Network);
+   Network   => Network);
+
+MAC : aliased WiFi.Ifnet;
 ```
+
+### EMW3165
+
+```ada
+package Firmware is new SDPCM.Generic_Mapped_Resources
+  (Address         => System'To_Address (16#0804_0000#),
+   Firmware_Length => 210432,
+   NVRAM_Length    => 1024,
+   CLM_Blob_Length => 0);
+
+package WiFi is new Enet_BCM43362.Generic_Interface
+  (Resources => Firmware.Resources,
+   Network   => Network);  --  The same as for Pico W
+
+MAC : aliased WiFi.Ifnet;
+```
+
+`Enet_BCM43362.Generic_Interface` has optional formals: SDIO and reset
+pins, `DMA_Priority` and `Bus_Speed` (24 MHz by default; the real SDIO_CK
+is SDIOCLK divided by an integer, so it depends on the PLL Q divider).
+
+### Running the interface
+
+Call `Create`, then start a `Net.Generic_Receiver` task for the interface.
+The receiver task loads the firmware, joins the network and then receives
+and sends packets inside `Receive`. `Is_Joined` reports the connection state
+(`Enet_BCM43362` also has `Is_Starting` and `Is_Failed`). See `examples/*/src/global.adb`.
+
+`Send` puts a packet into a queue of `Send_Queue_Length` packets (4 by
+default) and drops it when the queue is full, like a NIC with a full TX
+ring. This way the queue never takes all buffers needed to receive frames.
 
 ## Examples
 
-The examples take WiFi network name and password from `WIFI_SSID` and
+The examples take the WiFi network name and password from `WIFI_SSID` and
 `WIFI_PASSWORD` environment variables (`guest`/`guest123` by default):
 
     WIFI_SSID=MyNet WIFI_PASSWORD=secret alr -C examples/enet_ping build -- -s
 
 The `-s` switch forces recompilation when the credentials change.
 
-The repository includes two example applications demonstrating different
-usage scenarios:
+### `blink` - Pico W without IP stack
 
-### `blink` - Minimal Runtime Example
+Located in `./examples/blink`. It runs on a no-tasking runtime, starts the
+chip, joins the network and blinks the LED connected to the WiFi chip.
+It can't send IP packets.
 
-**Blink WiFi LED demo**
-
-Located in `./examples/blink`
-
-This example runs on a no-tasking Ada Runtime and demonstrates basic WiFi
-functionality by blinking the onboard WiFi LED. It does not require a full
-IP stack and cannot send IP packets - perfect for testing basic WiFi chip
-communication.
-
-**Requirements:**
-* Raspberry Pi Pico W board
-* [pico-debug](https://github.com/majbthrd/pico-debug/) and OpenOCD
-* Download and flash [CYW43439 Firmware](#firmware)
-* No-tasking Ada Runtime
-* No IP stack required
-
-**Dependencies:** `pico_bsp`, `picowi`, `sdpcm`
-
-Build and flash the example:
+**Requirements:** Raspberry Pi Pico W,
+[pico-debug](https://github.com/majbthrd/pico-debug/) and OpenOCD,
+[CYW43439 firmware](#raspberry-pi-pico-w-firmware).
 
     alr -C examples/blink build
     cd examples/blink/bin
     openocd -f board/pico-debug.cfg -c 'program blink.bin verify reset exit 0x10000000'
 
-### `enet_ping` - Full Network Example
+### `enet_ping` - Pico W with ENet
 
-**Ping example with ENet IP stack and light_tasking_rp2040 runtime**
+Located in `./examples/enet_ping`. It uses the `light_tasking_rp2040`
+runtime, gets an address by DHCP and pings the gateway.
 
-Located in `./examples/enet_ping`
+Text output goes through ARM semihosting, so it works only with a
+debugger attached. Semihosting stops the CPU for each output, so keep
+the output rare, otherwise it delays the network traffic.
 
-This example demonstrates full network functionality using the ENet IP stack
-and can send/receive IP packets, including ICMP ping. It uses
-the `light_tasking_rp2040` runtime which provides task and protected object
-support.
-This example uses Put_Line output in ARM semihosting mode and therefore only
-works when connected to a debugger. You can remove all Put_Line output, which
-will allow it to work without a debugger, but without any messages.
-
-**Requirements:**
-* Raspberry Pi Pico W board
-* [pico-debug](https://github.com/majbthrd/pico-debug/) and OpenOCD
-* Download and flash [CYW43439 Firmware](#firmware)
-* Ada Runtime with task/protected objects support (`light_tasking_rp2040`)
-* ENet IP stack
-
-**Dependencies:** `light_tasking_rp2040`, `enet_picowi`
-
-Build the example:
-
-1. Use GNAT Studio to build, flash and run the demo in debugger.
-   See ping in "Messages" View while debugger is running.
-
-2. Or use command line
+**Requirements:** Raspberry Pi Pico W,
+[pico-debug](https://github.com/majbthrd/pico-debug/) and OpenOCD,
+[CYW43439 firmware](#raspberry-pi-pico-w-firmware).
 
 ```shell
 alr -C examples/enet_ping build
@@ -243,14 +259,32 @@ cd examples/enet_ping
 openocd -f board/pico-debug.cfg -c 'program bin/enet_ping.bin verify reset exit 0x10000000'
 openocd -f board/pico-debug.cfg
 ```
-   In second terminal run gdb: `alr -C examples/enet_ping exec arm-eabi-gdb`
-   ```
-   target extended-remote :3333
-   monitor arm semihosting enable
-   mon reset init
-   cont
-   ```
-   See ping in OpenOCD terminal.
+
+In a second terminal run gdb: `alr -C examples/enet_ping exec arm-eabi-gdb`
+
+```
+target extended-remote :3333
+monitor arm semihosting enable
+mon reset init
+cont
+```
+
+You can also use GNAT Studio to build, flash and run the demo in the
+debugger. See ping in the "Messages" view.
+
+### `emw3165_ping` - EMW3165 with ENet
+
+Located in `./examples/emw3165_ping`. It uses the `light_tasking_stm32f4xx`
+runtime (STM32F411 with 26 MHz HSE), gets an address by DHCP and pings the
+gateway. Text output goes to USART2 (TX PA2, RX PA3).
+
+**Requirements:** EMW3165 module, ST-Link,
+[BCM43362 firmware](#bcm43362-firmware-on-emw3165) flashed at `0x08040000`.
+
+```shell
+alr -C examples/emw3165_ping build
+st-flash --connect-under-reset write examples/emw3165_ping/bin/emw3165_ping.bin 0x08000000
+```
 
 ## Firmware
 
@@ -258,7 +292,7 @@ openocd -f board/pico-debug.cfg
 repository for intellectual property reasons, i.e. to avoid unnecessarily
 mixing free with non-free code.
 
-### Information on downloading and flashing Pico W firmware.
+### Raspberry Pi Pico W firmware
 
 * Version: 7.95.49 (2271bb6 CY) CRC: b7a28ef3 Date: Mon 2021-11-29 22:50:27 PST Ucode Ver: 1043.2162 FWID 01-c51d9400
   * Source: https://github.com/georgerobotics/cyw43-driver
@@ -290,11 +324,11 @@ mixing free with non-free code.
   * NVRAM: N/A
   * **I haven't tried it yet**.
 
-### Flashing BCM43362 firmware on EMW3165
+### BCM43362 firmware on EMW3165
 
 1. Pad BCM43362 firmware to 64 block (I have 210432 bytes)
-1. Pad NVRAM to 64 block (I have 1024 bytes)
-2. Flash BCM43362 firmware and NVRAM content at the end of STM32 flash:
+2. Pad NVRAM to 64 block (I have 1024 bytes)
+3. Flash BCM43362 firmware and NVRAM content at the end of STM32 flash:
 
 ```bash
 truncate -s %64 43362A2.bin
@@ -311,7 +345,8 @@ for full licensing information.
 
 ## References
 
-The first version of this software was made after reading
-[jbentham's picowi brilliant blog](https://iosoft.blog/2022/12/06/picowi/).
-Thank you, [jbentham](https://github.com/jbentham)!
-
+* The first version of this software was made after reading
+  [jbentham's picowi brilliant blog](https://iosoft.blog/2022/12/06/picowi/).
+  Thank you, [jbentham](https://github.com/jbentham)!
+* [cyw43-driver](https://github.com/georgerobotics/cyw43-driver) used in
+  `pico-sdk`.
