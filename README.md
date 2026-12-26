@@ -83,7 +83,7 @@ Until then pin `enet` to the branch:
 
 ```toml
 [[pins]]
-enet = { url='https://github.com/reznikmm/ada-enet', branch='topic/headroom' }
+enet = { url='https://github.com/stcarrez/ada-enet' }
 ```
 
 The crates set `enet.Headroom` (22 for Pico W, 18 for BCM43362) and
