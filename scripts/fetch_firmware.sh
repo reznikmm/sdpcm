@@ -39,5 +39,7 @@ echo "     CLM_Blob_Length => $(wc -c < 43439_raspberrypi_picow_v5_220624.clm_bl
 echo ""
 echo "If you want to put it at the end of Pico W flash, run"
 echo "  openocd -f board/pico-debug.cfg -c 'program firmware.bin verify reset exit 0x101c0000'"
+echo "If you want to put it at the end of Pico 2 W flash, run"
+echo "  picotool load firmware.bin -o 0x103c0000"
 
 rm -f "$FILE"

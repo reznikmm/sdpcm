@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 Max Reznik <reznikmm@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
+name = "pico2w_blink"
+description = "Blink WiFi LED demo for Raspberry Pi Pico 2 W"
+version = "0.1.0-dev"
+
+authors = ["Max Reznik"]
+maintainers = ["Max Reznik <reznikmm@gmail.com>"]
+maintainers-logins = ["reznikmm"]
+licenses = "MIT"
+website = ""
+tags = []
+
+executables = ["pico2w_blink"]
+
+[build-switches]
+development.optimization = ["-O0"]
+development.style_checks = ["-gnaty", "-gnaty-B"]
+development.contracts = "Yes"
+"*".debug_info = "Yes"
+
+[[actions]]
+type = "post-build"
+command = ["arm-eabi-objcopy", "-Obinary", "pico2w_blink", "pico2w_blink.bin"]
+directory = "bin"
+
+[[depends-on]]
+light_tasking_rp2350 = "^16.1"
+pico2wi = "*"
+sdpcm = "*"
+
+[[pins]]
+pico2wi = { path="../../pico2wi" }
+sdpcm = { path="../../sdpcm" }
+rp2040_hal = { url="https://github.com/JeremyGrosser/rp2040_hal", branch="3.x" }
+
+[configuration.values]
+rp2040_hal.Device = "RP2350A"
+light_tasking_rp2350.Board = "rpi_pico2"
+light_tasking_rp2350.Max_CPUs = 1

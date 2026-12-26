@@ -21,9 +21,13 @@ jobs:
         alr -C sdpcm       build
         alr -C picowi      build
         alr -C enet_picowi build
+        alr -C pico2wi      build
+        alr -C enet_pico2wi build
     - name: Build examples
       run: |
         alr -C examples/blink        build
         alr -C examples/enet_ping    build
         alr -C examples/emw3165_ping build
+        alr -C examples/pico2w_blink build
+        alr -C examples/pico2w_ping  build
 

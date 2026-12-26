@@ -10,7 +10,7 @@ SDPCM
 SDPCM (Serial Data / Packet Communication Mechanism) is the protocol used
 between a host and Broadcom/Cypress/Infineon WiFi chips connected over SDIO
 or SPI. This repository provides an Ada implementation of the host side of
-SDPCM/BCDC and drivers for two boards, so embedded Ada applications could
+SDPCM/BCDC and drivers for three boards, so embedded Ada applications could
 join a WiFi network and exchange Ethernet frames, for instance, with the
 [ENet IP stack](https://github.com/stcarrez/ada-enet).
 
@@ -19,6 +19,7 @@ join a WiFi network and exchange Ethernet frames, for instance, with the
 | Board | MCU | WiFi chip | Bus | Crates |
 |---|---|---|---|---|
 | Raspberry Pi Pico W | RP2040 | CYW43439 | gSPI (PIO + DMA) | `picowi`, `enet_picowi` |
+| Raspberry Pi Pico 2 W | RP2350 | CYW43439 | gSPI (PIO + DMA) | `pico2wi`, `enet_pico2wi` |
 | EMW3165 module | STM32F411 | BCM43362 | SDIO 4-bit (DMA) | `enet_bcm43362` |
 
 ## Features
@@ -30,7 +31,7 @@ join a WiFi network and exchange Ethernet frames, for instance, with the
 * SDPCM bus credits and wireless flow control
 * Non-blocking driver core: a state machine advanced by `Poll`, it never
   waits and never allocates memory
-* Asynchronous (DMA) frame transfers and firmware upload on both boards
+* Asynchronous (DMA) frame transfers and firmware upload on all boards
 * No copying of packet data with ENet: link layer headers go to the space
   reserved before the Ethernet header (`enet.Headroom`)
 * Works with Ravenscar (light-tasking) and no-tasking runtimes
@@ -60,6 +61,12 @@ transfers (`Picowi.PIO_SPI`, DMA channel 11). Depends on `sdpcm`,
 ENet network interface for Raspberry Pi Pico W (`Enet_Picowi.Generic_Interface`).
 The receiver task waits for DMA completion on `DMA_IRQ_0`.
 
+### `pico2wi`, `enet_pico2wi`
+
+The same as `picowi` and `enet_picowi`, but for Raspberry Pi Pico 2 W. These
+are separate crates, because RP2350 needs `rp2040_hal` 3.x, which has another
+API and requires a runtime with `Ada.Real_Time` (`light_tasking_rp2350`).
+
 ### `enet_bcm43362`
 
 ENet network interface for BCM43362 connected to the STM32F4 SDIO host
@@ -74,6 +81,7 @@ upload use DMA2 Stream 3. Depends on
 Add crates as dependencies to your project with Alire:
 
     alr with enet_picowi    # Raspberry Pi Pico W with ENet
+    alr with enet_pico2wi   # Raspberry Pi Pico 2 W with ENet
     alr with enet_bcm43362  # EMW3165 with ENet
     alr with picowi         # Pico W without IP stack
     alr with sdpcm          # Just the driver core
@@ -86,7 +94,15 @@ Until then pin `enet` to the branch:
 enet = { url='https://github.com/stcarrez/ada-enet' }
 ```
 
-The crates set `enet.Headroom` (22 for Pico W, 18 for BCM43362) and
+Pico 2 W crates also need `rp2040_hal` 3.x, which is not in the Alire index
+yet:
+
+```toml
+[[pins]]
+rp2040_hal = { url='https://github.com/JeremyGrosser/rp2040_hal', branch='3.x' }
+```
+
+The crates set `enet.Headroom` (22 for Pico W and Pico 2 W, 18 for BCM43362) and
 `enet.Default_Random = "none"` themselves.
 
 ## Usage
@@ -189,6 +205,18 @@ MAC : aliased WiFi.Ifnet;
 `Picowi.PIO_SPI` uses PIO0 state machine 0 and DMA channel 11, `Enet_Picowi` handles
 `DMA_IRQ_0`.
 
+### Raspberry Pi Pico 2 W
+
+Use `Enet_Pico2wi.Generic_Interface` the same way. The PIO, DMA channel and
+interrupt are the same too. Set the chip and the board in `alire.toml`:
+
+```toml
+[configuration.values]
+rp2040_hal.Device = "RP2350A"
+light_tasking_rp2350.Board = "rpi_pico2"
+light_tasking_rp2350.Max_CPUs = 1
+```
+
 ### EMW3165
 
 ```ada
@@ -212,7 +240,7 @@ is SDIOCLK divided by an integer, so it depends on the PLL Q divider).
 ### Running the interface
 
 Call `Create`, then start a `Net.Generic_Receiver` task for the interface.
-Both ENet interfaces have the same API:
+All ENet interfaces have the same API:
 
 ```ada
 procedure Create (Self : in out Ifnet'Class; Success : out Boolean);
@@ -289,6 +317,32 @@ cont
 
 You can also use GNAT Studio to build, flash and run the demo in the
 debugger. See ping in the "Messages" view.
+
+### `pico2w_blink`, `pico2w_ping` - Pico 2 W
+
+Located in `./examples/pico2w_blink` and `./examples/pico2w_ping`. They do the
+same as `blink` and `enet_ping`, but use the `light_tasking_rp2350` runtime.
+**They have been built, but not tested on hardware yet.**
+
+The firmware is expected at `0x103c0000`, the last 256 KB of the 4 MB flash.
+Hold BOOTSEL while connecting the board, then flash with
+[picotool](https://github.com/raspberrypi/picotool):
+
+```shell
+alr -C examples/pico2w_ping build
+picotool load firmware.bin -o 0x103c0000
+picotool load examples/pico2w_ping/bin/pico2w_ping.bin -o 0x10000000
+```
+
+Text output goes through ARM semihosting. A program that prints without a
+debugger attached stops with a HardFault, so run it with a debug probe and an
+OpenOCD version that supports RP2350:
+
+```shell
+openocd -f interface/cmsis-dap.cfg -f target/rp2350.cfg -c 'adapter speed 5000'
+```
+
+Then connect gdb as described for `enet_ping`.
 
 ### `emw3165_ping` - EMW3165 with ENet
 

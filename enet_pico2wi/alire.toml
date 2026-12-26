@@ -1,0 +1,27 @@
+name = "enet_pico2wi"
+description = "ENet WiFi driver for Raspberry Pi Pico 2 W"
+version = "0.1.0-dev"
+
+authors = ["Max Reznik"]
+maintainers = ["Max Reznik <reznikmm@gmail.com>"]
+maintainers-logins = ["reznikmm"]
+licenses = "MIT"
+website = "https://github.com/reznikmm/sdpcm"
+tags = ["driver", "network", "wireless"]
+
+[[depends-on]]
+pico2wi = "~0.1.0-dev"
+enet = "^1.1"
+light_tasking_rp2350 = "^16.1"
+
+[[pins]]
+pico2wi = { path="../pico2wi" }
+enet = { url="https://github.com/stcarrez/ada-enet" }
+rp2040_hal = { url="https://github.com/JeremyGrosser/rp2040_hal", branch="3.x" }
+
+[configuration.values]
+rp2040_hal.Device = "RP2350A"
+light_tasking_rp2350.Board = "rpi_pico2"
+light_tasking_rp2350.Max_CPUs = 1
+enet.Default_Random = "none"
+enet.Headroom = 22  # bus prefix (gSPI) and SDPCM header before Ethernet

@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Max Reznik <reznikmm@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
+name = "pico2w_ping"
+description = "Ping example with ENet IP stack and light_tasking_rp2350 runtime"
+version = "0.1.0-dev"
+
+authors = ["Max Reznik"]
+maintainers = ["Max Reznik <reznikmm@gmail.com>"]
+maintainers-logins = ["reznikmm"]
+licenses = "MIT"
+website = ""
+tags = []
+
+executables = ["pico2w_ping"]
+
+[[depends-on]]
+light_tasking_rp2350 = "^16.1"
+enet_pico2wi = "~0.1.0-dev"
+
+[[pins]]
+enet_pico2wi = { path="../../enet_pico2wi" }
+
+[[actions]]
+type = "post-build"
+command = ["arm-eabi-objcopy", "-Obinary", "pico2w_ping", "pico2w_ping.bin"]
+directory = "bin"
+
+[configuration.values]
+rp2040_hal.Device = "RP2350A"
+light_tasking_rp2350.Board = "rpi_pico2"
+light_tasking_rp2350.Max_CPUs = 1
+enet.Default_Random = "none"
