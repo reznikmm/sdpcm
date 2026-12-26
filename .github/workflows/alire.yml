@@ -18,7 +18,7 @@ jobs:
     - uses: alire-project/setup-alire@v5
     - name: Build project
       run: |
-        alr                build
+        alr -C sdpcm       build
         alr -C picowi      build
         alr -C enet_picowi build
     - name: Build examples

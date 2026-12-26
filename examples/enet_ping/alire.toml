@@ -20,7 +20,7 @@ light_tasking_rp2040 = "*"
 enet_picowi = "~0.1.0-dev"
 
 [[pins]]
-enet_picowi = { path='../../enet_picowi' }
+enet_picowi = { path="../../enet_picowi" }
 
 [[actions]]
 type = "post-build"
