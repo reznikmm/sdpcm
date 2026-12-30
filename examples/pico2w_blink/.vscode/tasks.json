@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Ada Build pico2w_blink",
+      "type": "process",
+      "command": "alr",
+      "windows": {
+        "command": "alr.EXE"
+      },
+      "args": [
+        "build",
+        "--development"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    }
+  ]
+}

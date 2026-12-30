@@ -1,0 +1,108 @@
+{
+  "folders": [
+    {
+      "name": "WiFi driver based on SDPCM/BCDC host implementation",       
+      "path": "sdpcm"
+    },
+    {
+      "name": "WiFi driver for Raspberry Pi Pico W",       
+      "path": "picowi"
+    },
+    {
+      "name": "ENet WiFi driver for BCM43362 on STM32F4 SDIO",       
+      "path": "enet_bcm43362"
+    },
+    {
+      "name": "ENet WiFi driver for Raspberry Pi Pico W",       
+      "path": "enet_picowi"
+    },
+    {
+      "name": "WiFi driver for Raspberry Pi Pico 2 W",       
+      "path": "pico2wi"
+    },
+    {
+      "name": "ENet WiFi driver for Raspberry Pi Pico 2 W",       
+      "path": "enet_pico2wi"
+    },
+    {
+      "name": "Blink WiFi LED demo",       
+      "path": "examples/blink"
+    },
+    {
+      "name": "Ping example with ENet IP stack for EMW3165",       
+      "path": "examples/emw3165_ping"
+    },
+    {
+      "name": "Ping example with ENet IP stack on Pi Pico W",       
+      "path": "examples/enet_ping"
+    },
+    {
+      "name": "Blink WiFi LED demo for Raspberry Pi Pico 2 W",       
+      "path": "examples/pico2w_blink"
+    },
+    {
+      "name": "Ping example with ENet IP stack on Pi Pico 2 W",       
+      "path": "examples/pico2w_ping"
+    }
+  ],
+  "settings": {
+    "ada.alireDiagnostics": true,
+    "ada.defaultCharset": "utf8",
+    "ada.foldComments": true,
+    "ada.renameInComments": true,
+    "chat.disableAIFeatures": false,
+    "cortex-debug.armToolchainPath.osx": "${env:port}/bin",
+    "cortex-debug.dbgServerLogfile": "${env:HOME}/Temp/GDB-pico_ada_c10_potentiometer_led-${PID}.log",
+    "cortex-debug.gdbPath.osx": "${env:port}/bin/arm-none-eabi-gdb",
+    "cortex-debug.liveWatchRefreshRate": 1000,
+    "cortex-debug.objdumpPath.osx": "${env:port}/bin/arm-none-eabi-objdump",
+    "cortex-debug.openocdPath.osx": "${env:OPENOCD_ROOT}/bin/openocd",
+    "editor.fontFamily": "'DejaVu Sans Mono', Menlo, Monaco, 'Courier New', monospace",
+    "editor.tabSize": 8,
+    "editor.wordWrapColumn": 120,
+    "editor.rulers": [120],
+    "explorer.excludeGitIgnore": true,
+    "git.autoRepositoryDetection": "subFolders",
+    "git.autorefresh": false,
+    "git.blame.ignoreWhitespace": true,
+    "git.scanRepositories": [],
+    "makefile.configureOnOpen": false,
+    "files.associations": {
+      "*.ada": "ada",
+      "*.adb": "ada",
+      "*.ads": "ada"
+    },
+    "files.exclude": {
+      "**/.backups/**": true,
+      "**/.git/**": true,
+      "**/alire/**": true,
+      "**/obj/**": true,
+      "**/bin/**": true
+    },
+    "files.watcherExclude": {
+      "**/.backups/**": true,
+      "**/.git/**": true,
+      "**/alire/**": true,
+      "**/obj/**": true,
+      "**/bin/**": true
+    },
+    "search.exclude": {
+      "**/.backups/**": true,
+      "**/.git/**": true,
+      "**/alire/**": true,
+      "**/obj/**": true,
+      "**/bin/**": true
+    },
+    "search.useIgnoreFiles": true,
+    "search.followSymlinks": false,
+    "search.quickOpen.includeSymbols": true,
+    "editor.fontSize": 11,
+    "chat.fontSize": 11,
+    "chat.editor.fontSize": 11,
+    "markdown.preview.fontSize": 11
+  }
+}
+
+// vim: set textwidth=0 nowrap tabstop=8 shiftwidth=4 softtabstop=4 expandtab :
+// vim: set filetype=jsonc fileencoding=utf-8 fileformat=unix foldmethod=marker :
+// vim: set nospell spelllang=en_gb :

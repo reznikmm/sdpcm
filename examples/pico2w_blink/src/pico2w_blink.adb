@@ -9,6 +9,7 @@ with Ada.Real_Time;
 with Ada.Text_IO;
 with Interfaces;
 with System;
+with HAL;
 
 with Pico2wi.PIO_SPI;
 
@@ -93,6 +94,15 @@ procedure Pico2W_Blink is
    Prev   : Ada.Real_Time.Time;
    LED    : Boolean := False;
 begin
+   Ada.Text_IO.Put_Line ("SSID                => " & WiFi_Credentials.SSID);
+   Ada.Text_IO.Put_Line ("Password            => " & WiFi_Credentials.Password);
+   declare
+      First : HAL.UInt8 with
+         Import, Address => System'To_Address (16#103c0000#);
+   begin
+      Ada.Text_IO.Put_Line ("First firmware byte => " & First'Image);
+   end;
+
    Pico2wi.PIO_SPI.Configure_GPIO (Power_On => True);
 
    for J in 1 .. 4 loop
@@ -126,6 +136,7 @@ begin
 
             LED := not LED;
 
+            Ada.Text_IO.Put_Line ("LED      => " & LED'Image);
             SDPCM_IO.Set_GPIO (Interfaces.Unsigned_32 (Boolean'Pos (LED)));
             --  Turn LED ON or OFF
          end if;

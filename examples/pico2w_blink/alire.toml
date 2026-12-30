@@ -6,7 +6,7 @@ name = "pico2w_blink"
 description = "Blink WiFi LED demo for Raspberry Pi Pico 2 W"
 version = "0.1.0-dev"
 
-authors = ["Max Reznik"]
+authors = ["Max Reznik", "Martin Krischik"]
 maintainers = ["Max Reznik <reznikmm@gmail.com>"]
 maintainers-logins = ["reznikmm"]
 licenses = "MIT"
